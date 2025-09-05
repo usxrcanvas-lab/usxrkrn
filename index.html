@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicación de Cursos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.2/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.2/firebase-database.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+<!-- Pantalla de Login -->
+<div id="loginScreen" class="h-screen flex items-center justify-center bg-blue-500">
+    <div class="bg-white p-8 rounded-lg shadow-xl w-96">
+        <h2 class="text-2xl font-semibold text-center mb-4">Iniciar Sesión</h2>
+        <form id="loginForm">
+            <input type="email" id="loginEmail" placeholder="Correo Electrónico" class="w-full p-2 mb-4 border rounded-lg" required>
+            <input type="password" id="loginPassword" placeholder="Contraseña" class="w-full p-2 mb-4 border rounded-lg" required>
+            <button type="submit" class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">Iniciar Sesión</button>
+        </form>
+        <div class="mt-4 text-center">
+            <a href="javascript:void(0)" onclick="showRegisterScreen()" class="text-blue-600 hover:underline">¿No tienes cuenta? Regístrate</a>
+        </div>
+    </div>
+</div>
+
+<!-- Pantalla de Registro -->
+<div id="registerScreen" class="hidden h-screen flex items-center justify-center bg-blue-500">
+    <div class="bg-white p-8 rounded-lg shadow-xl w-96">
+        <h2 class="text-2xl font-semibold text-center mb-4">Crear Cuenta</h2>
+        <form id="registerForm">
+            <input type="email" id="registerEmail" placeholder="Correo Electrónico" class="w-full p-2 mb-4 border rounded-lg" required>
+            <input type="password" id="registerPassword" placeholder="Contraseña" class="w-full p-2 mb-4 border rounded-lg" required>
+            <button type="submit" class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">Crear Cuenta</button>
+        </form>
+        <div class="mt-4 text-center">
+            <a href="javascript:void(0)" onclick="showLoginScreen()" class="text-blue-600 hover:underline">¿Ya tienes cuenta? Inicia sesión</a>
+        </div>
+    </div>
+</div>
+
+<!-- Pantalla Principal de Cursos (Administrador) -->
+<div id="mainScreen" class="hidden h-screen bg-gray-100 flex flex-col items-center p-8">
+    <h1 class="text-4xl font-bold mb-6">Panel de Cursos</h1>
+
+    <div class="w-full max-w-3xl bg-white p-6 rounded-lg shadow-md mb-6">
+        <h2 class="text-2xl font-semibold mb-4">Gestionar Cursos</h2>
+        <button onclick="showAddCourseForm()" class="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 mb-4">Añadir Tema</button>
+
+        <div id="coursesList" class="space-y-4">
+            <!-- Lista de cursos se añadirá aquí -->
+        </div>
+    </div>
+
+    <!-- Formulario para añadir un tema (solo Administrador) -->
+    <div id="addCourseForm" class="hidden w-full max-w-3xl bg-white p-6 rounded-lg shadow-md">
+        <h2 class="text-2xl font-semibold mb-4">Nuevo Tema</h2>
+        <input type="text" id="courseTitle" placeholder="Título del Tema" class="w-full p-2 mb-4 border rounded-lg">
+        <textarea id="courseContent" placeholder="Contenido del Tema" class="w-full p-2 mb-4 border rounded-lg"></textarea>
+        <input type="file" id="courseImage" class="w-full mb-4">
+        <button onclick="addCourse()" class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600">Añadir Tema</button>
+        <button onclick="hideAddCourseForm()" class="w-full bg-red-500 text-white py-2 rounded-lg hover:bg-red-600 mt-4">Cancelar</button>
+    </div>
+</div>
+
+<script>
+    // Firebase Configuration
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        databaseURL: "https://YOUR_PROJECT_ID.firebaseio.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT_ID.appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    // Initialize Firebase
+    const app = firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    let courses = [];
+    let loggedInUser = null;
+    let isAdmin = false;
+
+    // Mostrar pantalla de login
+    function showLoginScreen() {
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("registerScreen").classList.add("hidden");
+        document.getElementById("mainScreen").classList.add("hidden");
+    }
+
+    // Mostrar pantalla de registro
+    function showRegisterScreen() {
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("registerScreen").classList.remove("hidden");
+        document.getElementById("mainScreen").classList.add("hidden");
+    }
+
+    // Iniciar sesión
+    document.getElementById("loginForm").addEventListener("submit", function(event) {
+        event.preventDefault();
+        const email = document.getElementById("loginEmail").value;
+        const password = document.getElementById("loginPassword").value;
+
+        // Simulación de autenticación
+        if (email === "admin@admin.com" && password === "admin123") {
+            loggedInUser = email;
+            isAdmin = true;
+            showMainScreen();
+        } else if (email === "student@student.com" && password === "student123") {
+            loggedInUser = email;
+            isAdmin = false;
+            showStudentScreen();
+        } else {
+            alert("Correo o contraseña incorrectos.");
+        }
+    });
+
+    // Crear cuenta
+    document.getElementById("registerForm").addEventListener("submit", function(event) {
+        event.preventDefault();
+        const email = document.getElementById("registerEmail").value;
+        const password = document.getElementById("registerPassword").value;
+
+        // Simulación de registro
+        alert("Cuenta creada con éxito.");
+        showLoginScreen();
+    });
+
+    // Mostrar pantalla principal para el Administrador
+    function showMainScreen() {
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("registerScreen").classList.add("hidden");
+        document.getElementById("mainScreen").classList.remove("hidden");
+        displayCourses();
+    }
+
+    // Mostrar pantalla principal para el Estudiante (Solo lectura)
+    function showStudentScreen() {
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("registerScreen").classList.add("hidden");
+        document.getElementById("mainScreen").classList.add("hidden");
+        displayStudentCourses();
+    }
+
+    // Mostrar formulario de agregar curso (solo Administrador)
+    function showAddCourseForm() {
+        document.getElementById("addCourseForm").classList.remove("hidden");
+    }
+
+    // Ocultar formulario de agregar curso
+    function hideAddCourseForm() {
+        document.getElementById("addCourseForm").classList.add("hidden");
+    }
+
+    // Añadir curso (solo Administrador)
+    function addCourse() {
+        const title = document.getElementById("courseTitle").value;
+        const content = document.getElementById("courseContent").value;
+        const image = document.getElementById("courseImage").files[0];
+
+        if (title && content && image) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const newCourse = { title, content, image: e.target.result };
+                const courseRef = database.ref('courses').push();
+                courseRef.set(newCourse);
+                alert("Curso guardado.");
+                displayCourses();
+                hideAddCourseForm();
+            };
+            reader.readAsDataURL(image);
+        } else {
+            alert("Por favor, completa todos los campos.");
+        }
+    }
+
+    // Mostrar los cursos (solo Administrador)
+    function displayCourses() {
+        const coursesList = document.getElementById("coursesList");
+        coursesList.innerHTML = "";
+        database.ref('courses').on('value', function(snapshot) {
+            snapshot.forEach(function(courseSnapshot) {
+                const course = courseSnapshot.val();
+                const courseDiv = document.createElement("div");
+                courseDiv.classList.add("border", "p-4", "rounded-lg", "shadow-md", "space-y-4");
+
+                const courseImage = document.createElement("img");
+                courseImage.src = course.image;
+                courseImage.classList.add("w-full", "h-64", "object-cover", "rounded-md");
+
+                const courseTitle = document.createElement("h3");
+                courseTitle.textContent = course.title;
+                courseTitle.classList.add("text-xl", "font-semibold");
+
+                const courseContent = document.createElement("p");
+                courseContent.textContent = course.content;
+                courseContent.classList.add("text-gray-700");
+
+                courseDiv.appendChild(courseImage);
+                courseDiv.appendChild(courseTitle);
+                courseDiv.appendChild(courseContent);
+
+                coursesList.appendChild(courseDiv);
+            });
+        });
+    }
+
+    // Mostrar los cursos (solo lectura para el Estudiante)
+    function displayStudentCourses() {
+        const studentCoursesList = document.getElementById("studentCoursesList");
+        studentCoursesList.innerHTML = "";
+        database.ref('courses').on('value', function(snapshot) {
+            snapshot.forEach(function(courseSnapshot) {
+                const course = courseSnapshot.val();
+                const courseDiv = document.createElement("div");
+                courseDiv.classList.add("border", "p-4", "rounded-lg", "shadow-md", "space-y-4");
+
+                const courseImage = document.createElement("img");
+                courseImage.src = course.image;
+                courseImage.classList.add("w-full", "h-64", "object-cover", "rounded-md");
+
+                const courseTitle = document.createElement("h3");
+                courseTitle.textContent = course.title;
+                courseTitle.classList.add("text-xl", "font-semibold");
+
+                const courseContent = document.createElement("p");
+                courseContent.textContent = course.content;
+                courseContent.classList.add("text-gray-700");
+
+                courseDiv.appendChild(courseImage);
+                courseDiv.appendChild(courseTitle);
+                courseDiv.appendChild(courseContent);
+
+                studentCoursesList.appendChild(courseDiv);
+            });
+        });
+    }
+</script>
+
+</body>
+</html>
